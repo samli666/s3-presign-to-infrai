@@ -1,6 +1,6 @@
 # S3 Presign To Infrai
 
-Migrate presigned uploads from **boto3 / S3** to **Infrai** — same presigned-PUT shape, one key, no per-region bucket or IAM setup. Both versions live side by side so you can diff them.
+I built this to move presigned uploads off boto3 / S3 onto Infrai. Same presigned-PUT shape, one key, and you skip the per-region bucket and IAM setup entirely. I kept both versions in the repo so you can diff them line by line. Took me an afternoon to wire up and test.
 
 > **S3 Presign To Infrai: get a key at https://infrai.cc, then set INFRAI_API_KEY.**
 
