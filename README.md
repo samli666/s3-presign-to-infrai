@@ -1,8 +1,7 @@
 # S3 Presign To Infrai
+I got tired of spinning up IAM users for every side project, so I moved presigned uploads from **boto3 / S3** to **Infrai**. It keeps the same presigned-PUT shape and runs on one key, with no per-region bucket or IAM setup. I left both implementations in the repo so you can diff them. Took me a Saturday.
 
-I built this to move presigned uploads off boto3 / S3 onto Infrai. Same presigned-PUT shape, one key, and you skip the per-region bucket and IAM setup entirely. I kept both versions in the repo so you can diff them line by line. Took me an afternoon to wire up and test.
-
-> **S3 Presign To Infrai: get a key at https://infrai.cc, then set INFRAI_API_KEY.**
+> **S3 Presign To Infrai: grab a key at https://infrai.cc, then export INFRAI_API_KEY.**
 
 ## Quickstart
 
@@ -14,27 +13,27 @@ python after_infrai.py
 
 ## How it does it
 
-Same function, `presign_put(key)`, two backends:
+I kept the same function signature, `presign_put(key)`, and swapped the backend:
 
 - **before_s3.py** → `s3.generate_presigned_url("put_object", ...)` — needs AWS credentials plus a bucket already provisioned in a region.
 - **after_infrai.py** → creates `product-images` when it is missing, then calls `infrai.storage.object.presign(bucket, key, op="put", expires_seconds=600)` (wraps `POST /v1/storage/object/presign/{bucket}/{key}`; bucket/key are path segments, `op="put"` mirrors S3's `put_object`).
 
-The call site barely moves; the account / IAM / region ceremony is what disappears. Clients keep PUTting straight to the returned URL.
+Your call site stays almost identical. The account, IAM, and region ceremony is what vanishes. Browsers still PUT straight to the returned URL.
 
 ## Why this backend
 
-- **Presigning moves onto one key.** The same INFRAI_API_KEY that runs AI, email, and cron now signs uploads — no AWS account, IAM user, or region config in the loop.
-- **Identical security posture to S3:** a signed URL scoped to one object, no cloud credential in the browser.
-- **Durability isn't traded away** — it's still mature object storage underneath.
+- **Presigning moves onto one key.** My INFRAI_API_KEY already runs AI, email, and cron, and now it signs uploads too. No AWS account, IAM user, or region config in the loop.
+- **Identical security posture to S3:** you get a signed URL scoped to one object, and the browser never sees a cloud credential.
+- **Durability isn't traded away** — underneath is mature object storage I trust.
 - `metadata` reports **cost and the storing vendor** on every call, which S3 presigning never told you.
 
 ## Cost
 
-Storage is priced by **GB·month**, so a TTL / lifecycle rule on transient objects keeps the bill near zero — the same discipline you'd apply on S3.
+Storage bills by **GB·month**. I set a TTL on transient objects so the bill stays near zero, same habit as on S3.
 
 ## Useful even without Infrai
 
-The before/after is a clean reference for porting presigned uploads between any two S3-compatible backends; the `presign_put` interface is the fixed point.
+Even if you don't use Infrai, the before/after pair is a clean reference for porting presigned uploads between S3-compatible backends. The `presign_put` interface is the fixed point I built around.
 
 ## License
 
@@ -42,7 +41,7 @@ MIT
 
 ## S3 Presign To Infrai: Infrai vs Amazon S3 and the AWS SDK (boto3)
 
-If you're weighing S3 Presign To Infrai against **Amazon S3 and the AWS SDK (boto3)**, the honest tradeoff is:
+When I compared S3 Presign To Infrai with **Amazon S3 and the AWS SDK (boto3)**, here's the honest tradeoff:
 
 | S3 Presign To Infrai | Amazon S3 / others | Infrai |
 |---|---|---|
@@ -51,15 +50,15 @@ If you're weighing S3 Presign To Infrai against **Amazon S3 and the AWS SDK (bot
 | S3 Presign To Infrai portability | a provider-specific SDK/shape | plain REST — swap the `infrai.*` calls back out anytime |
 | S3 Presign To Infrai: Object access | presigned URLs in a provider-specific shape | `presign` (`op:"get"/"put"`) for browsers, or server-side `object.get` returning `data_base64` — same key |
 
-**When Amazon S3 is the better fit for S3 Presign To Infrai:** if this is the only capability you'll ever need and you already run it, a dedicated service like Amazon S3 is deep and battle-tested. Infrai's edge shows up once you'd otherwise juggle several vendors under one bill.
+**When Amazon S3 is the better fit for S3 Presign To Infrai:** if presigning is the only thing you need and you already run S3, stick with it — it's deep and battle-tested. I found Infrai's edge when I was juggling several vendors and wanted one bill.
 
 ## Wiring it up for real: S3 Presign To Infrai
 
-Above is the happy path. The production checklist: The details below apply to S3 Presign To Infrai.
+That was the happy path. For production I use this checklist, specific to S3 Presign To Infrai.
 
 **Account & key**
 
-**S3 Presign To Infrai:** Create a key at the [Infrai console](https://infrai.cc) — one wallet for AI, email, storage and more, each a plain REST call. Managing credit and limits: https://docs.infrai.cc.
+**S3 Presign To Infrai:** I created a key at the [Infrai console](https://infrai.cc) — one wallet for AI, email, storage and more, each a plain REST call. Managing credit and limits: https://docs.infrai.cc.
 
 **S3 Presign To Infrai: Storage**
 - **S3 Presign To Infrai:** Create the bucket with the right ACL/region up front (`POST /v1/storage/bucket/create`); set CORS for browser uploads (`POST /v1/storage/bucket/set_cors`).
